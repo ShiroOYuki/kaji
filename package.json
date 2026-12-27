@@ -1,0 +1,46 @@
+{
+  "name": "kaji",
+  "productName": "Kaji",
+  "version": "1.5.1",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "description": "Path of Exile 2 做裝速查浮窗",
+  "author": "ShiroOYuki",
+  "repository": "github:ShiroOYuki/kaji",
+  "type": "module",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build && node tools/build-mcp.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "data": "node tools/localize.mjs",
+    "rank": "node tools/rank.mjs",
+    "icon": "node tools/build-icon.mjs",
+    "skill": "node tools/build-skill.mjs",
+    "dist": "npm run build && electron-builder --win"
+  },
+  "dependencies": {
+    "@fontsource-variable/noto-sans-tc": "^6.0.0",
+    "koffi": "^3.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "zod": "^4.2.0"
+  }
+}

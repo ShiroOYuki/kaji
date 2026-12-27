@@ -1,0 +1,20 @@
+appId: tw.kaji.overlay
+productName: Kaji
+directories: { output: dist, buildResources: build }
+files: [out/**, package.json]
+extraFiles: [{ from: LICENSE, to: LICENSE.txt }, NOTICE.md, THIRD-PARTY-LICENSES.txt]
+# 只產生安裝檔，發布由人手動上傳
+publish: null
+# koffi 要載入 .node 檔，不能包在 asar 裡
+asarUnpack: ['**/koffi/**', '**/@koromix/**']
+electronLanguages: [zh-TW, en-US]
+npmRebuild: false
+win:
+  icon: build/icon.ico
+  target: [nsis]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  installerLanguages: [zh_TW, en_US]
+  artifactName: Kaji-Setup-${version}.exe

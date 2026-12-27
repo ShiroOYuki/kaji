@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaji 做裝速查</title>
+<meta name="claude:search" content="Path of Exile 2 crafting lookup in Traditional Chinese. Pick an item class, base and item level to see every prefix and suffix with its tiers and spawn weight, ranked by the priority in a recipe. Every item class ships with at least a top five for prefixes and for suffixes. Recipes can be edited on the page, imported and exported as JSON. White page with an oxblood band, like a mod database crossed with a checklist.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#170d0e);--ink:light-dark(#241315,#f6eae8);--mute:light-dark(#6f5a5b,#b89f9d);--line:light-dark(#e6dad9,#3b2526);--soft:light-dark(#f8f1f0,#231416);--band:light-dark(#5b1420,#48101a);--hot:light-dark(#cf3412,#ff6a43);--onhot:light-dark(#fff,#1d0a06)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}
+.in{max-width:1240px;margin:auto;padding-inline:16px}
+button,select,input,textarea{font:inherit;color:inherit}
+button,.btn{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+button:hover{border-color:var(--hot)}
+select,input,textarea{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);width:100%}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--band);color:#fff;padding-block:22px 24px}
+header h1{font-size:34px;font-weight:900;line-height:1.05}
+header .top{display:flex;gap:16px;align-items:end;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+header p{color:#f1d5d3;font-size:15px}
+.pick{display:grid;grid-template-columns:1.1fr 1.6fr 110px auto;gap:12px;align-items:end}
+.pick label,.rec label{display:block;font-size:14px;font-weight:500}
+.pick select,.pick input{margin-top:4px;color:var(--ink);border-color:transparent}
+.pick button{background:transparent;color:#fff;border-color:#c98d92}
+@media(max-width:720px){.pick{grid-template-columns:1fr 1fr}.pick label:nth-child(2){grid-column:1/-1;order:3}}
+</style>
+<header><div class="in">
+  <div class="top"><h1>Kaji 做裝速查</h1><p id="sync">載入詞綴資料中</p></div>
+  <div class="pick">
+    <label>裝備類別<select id="pool"></select></label>
+    <label>基底<select id="base"></select></label>
+    <label>物品等級<input id="ilvl" type="number" inputmode="numeric" min="1" max="100" value="82"></label>
+    <button id="paste" type="button">貼上物品</button>
+  </div>
+</div></header>
+
+<style>
+.rec{padding-block:18px;border-bottom:1px solid var(--line);background:var(--soft)}
+.rec .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.rec .row label{flex:1 1 260px}
+.rec .row select{margin-top:4px}
+.info{margin-top:14px;display:grid;gap:4px;font-size:15px}
+.info b{font-weight:700}.info a{color:var(--hot);overflow-wrap:anywhere}
+.warn{color:var(--hot);font-weight:500}
+details.edit{margin-top:12px}
+details.edit summary{cursor:pointer;font-weight:500;padding-block:8px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-block:8px}
+.form .wide{grid-column:1/-1}
+@media(max-width:600px){.form{grid-template-columns:1fr}}
+.tools{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding-block:16px}
+.tools input[type=search]{flex:1 1 220px;width:auto}
+.tools label{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}
+.tools input[type=checkbox]{width:20px;min-height:20px;accent-color:var(--hot)}
+</style>
+<section class="rec"><div class="in">
+  <div class="row">
+    <label>配方<select id="recipe"></select></label>
+    <button id="new" type="button">新增</button>
+    <button id="import" type="button">匯入 JSON</button>
+    <button id="export" type="button">匯出 JSON</button>
+    <button id="ai" type="button">給 AI 的說明</button>
+  </div>
+  <div class="info" id="info"></div>
+  <details class="edit" id="editbox"><summary>編輯配方資料</summary>
+    <div class="form">
+      <label>名稱<input id="f-name" maxlength="80"></label>
+      <label>賣給誰／適用流派<input id="f-target" maxlength="120"></label>
+      <label>最低物品等級<input id="f-minIlvl" type="number" min="1" max="100"></label>
+      <label>適用基底（英文名，逗號分隔，留空代表全部）<input id="f-bases"></label>
+      <label class="wide">停手點（一行一條）<textarea id="f-stop" rows="3" placeholder="例如：三個必要都有 T2 以上就上架"></textarea></label>
+      <label class="wide">備註<textarea id="f-notes" rows="2"></textarea></label>
+      <div class="wide"><button id="del" type="button">刪除這份配方</button></div>
+    </div>
+  </details>
+</div></section>
+<div class="in tools">
+  <input type="search" id="q" placeholder="搜尋詞綴，中英文都可以" aria-label="搜尋詞綴">
+  <label><input type="checkbox" id="only">只看配方內</label>
+  <label><input type="checkbox" id="extra" checked>含褻瀆、合金、創世樹</label>
+</div>
+<p class="in legend">百分比是敲出一條前綴（或後綴）時，剛好是這條的機率，依目前的物等和基底計算。「約」代表權重是推估的。</p>
+
+<style>
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:28px;padding-bottom:40px}
+.cols h2{font-size:21px;font-weight:900;padding-bottom:8px;border-bottom:3px solid var(--ink)}
+.cols h2 small{font-size:14px;font-weight:400;color:var(--mute)}
+.m{border-bottom:1px solid var(--line)}
+.m .r{display:grid;grid-template-columns:24px 78px minmax(0,1fr) auto;gap:10px;align-items:center;padding-block:7px}
+.m select{min-height:38px;padding:4px 6px;font-size:14px;font-weight:700}
+.m .t{border:0;background:none;padding:2px 0;text-align:left;min-height:44px;width:100%;overflow-wrap:anywhere}
+.m .t span{display:block;font-size:13px;color:var(--mute)}
+.m .t i{font-style:normal;font-size:13px;border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-left:6px;color:var(--mute);white-space:nowrap}
+.m .lv{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.m .lv b{display:block;font-size:16px}
+.m .no{font-weight:900;font-size:18px;text-align:center;font-variant-numeric:tabular-nums}
+.legend{font-size:14px;color:var(--mute);padding-bottom:18px}
+@media(max-width:480px){.m .r{grid-template-columns:20px 72px minmax(0,1fr) auto;gap:7px}}
+.must{background:color-mix(in srgb,var(--hot) 13%,var(--bg))}
+.must select{background:var(--hot);color:var(--onhot);border-color:var(--hot)}
+.good select{border-color:var(--hot);color:var(--hot)}
+.avoid .t,.off .t{color:var(--mute)}.avoid .t b{text-decoration:line-through;font-weight:400}
+.must .r,.good .r{padding-inline:8px}.ok .r,.avoid .r,.none .r{padding-inline:8px}
+.t b{font-weight:700}.ok .t b,.none .t b{font-weight:500}
+.d{padding:4px 8px 14px;font-size:14px}
+.d table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.d td{padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}
+.d tr.no{color:var(--mute)}.d tr.min td{border-bottom:3px solid var(--hot)}
+.d td button{min-height:34px;padding:3px 8px;font-size:13px;white-space:nowrap}
+.d .mv{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.d .mv input{flex:1 1 180px;width:auto}
+footer{border-top:1px solid var(--line);padding-block:20px 40px;color:var(--mute);font-size:14px}
+dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);width:min(720px,calc(100vw - 32px));padding:20px;max-height:88vh;overflow:auto}
+dialog::backdrop{background:#200a0dbb}
+dialog h2{font-size:21px;margin-bottom:8px}dialog textarea{margin-block:10px;font:13px/1.45 ui-monospace,Consolas,monospace}
+dialog .row{display:flex;gap:10px;flex-wrap:wrap}
+#msg{white-space:pre-line;font-size:15px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);z-index:9}
+#toast button{min-height:34px;background:transparent;color:inherit;border-color:currentColor;padding:2px 10px}
+</style>
+<main class="in cols" id="cols"></main>
+<footer><div class="in">
+  <p>詞綴階級取自 Path of Building PoE2 的 1.0 資料。GGG 沒有公布權重，這裡用的是 poe2db 的社群權重，缺的部分由 Craft of Exile 或相近裝備補上，整理自 POE2 HTC 和 LazyPoe2（1.0.1）。機率只供參考；褻瀆、合金和創世樹詞綴沒有權重。多數中文譯名是自行翻譯，可能和遊戲內用字不同；標「英」的詞綴尚未翻譯。</p>
+  <p>本工具與 Grinding Gear Games 無關。</p>
+</div></footer>
+<dialog id="dlg"><h2 id="dt"></h2><p id="dp"></p><textarea id="dx" rows="13" spellcheck="false" aria-label="內容"></textarea><p id="msg" role="status"></p>
+  <div class="row"><button id="ok" type="button"></button><label class="btn" id="fl">選擇檔案<input id="file" type="file" accept=".json,application/json,text/plain" hidden></label><button id="save" type="button">下載檔案</button><button id="close" type="button">關閉</button></div></dialog>
+<div id="toast" role="status" hidden><span></span><button type="button" hidden>復原</button></div>
+
+<script src="recipe.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),K=window.Kaji,PR=K.PRIORITY;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem('kaji.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('kaji.'+k,JSON.stringify(v))}catch{}}};
+let pools=[],built=[],user=LS.get('user',{}),dirty=new Set(LS.get('dirty',[])),gone=LS.get('gone',[]),db=null,downloads=null,open=new Set(),dlgMode='';
+const S=Object.assign({pool:'wand',base:'Dueling Wand',ilvl:82,recipe:'dueling-wand-crit-caster',only:false,extra:true},LS.get('state',{}));
+const pool=()=>pools.find(p=>p.id===S.pool)||pools[0];
+const all=()=>[...built.filter(r=>!user[r.id]&&!gone.includes(r.id)),...Object.values(user)];
+const fits=r=>r.pool===S.pool&&(!S.base||!r.bases?.length||r.bases.includes(S.base));
+// 換類別或基底時挑配方：指定這個基底的優先，再來是自己的配方，最後是通用排序。
+const score=r=>(S.base&&r.bases?.includes(S.base)?4:0)+(user[r.id]?2:0)+(r.id==='top-'+S.pool?1:0);
+const pick=()=>all().filter(fits).sort((a,b)=>score(b)-score(a))[0]?.id||'';
+const cur=()=>all().find(r=>r.id===S.recipe&&r.pool===S.pool);
+const keep=()=>LS.set('state',S);
+const bname=b=>b.zh?b.zh+' '+b.en:b.en;
+
+function toast(t,undo){const e=$('toast');e.firstChild.textContent=t;const b=e.lastChild;b.hidden=!undo;b.onclick=()=>{undo();e.hidden=true};e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,undo?8000:3500)}
+function status(){const n=dirty.size;$('sync').textContent=db?(n?'配方儲存中':'配方已同步'):'配方存在這個瀏覽器'}
+
+const queue={};
+function persist(id){
+  LS.set('user',user);LS.set('gone',gone);dirty.add(id);LS.set('dirty',[...dirty]);status();
+  clearTimeout(queue[id]);queue[id]=setTimeout(()=>push(id),500);
+}
+const busy=new Set();
+async function push(id){
+  if(!db)return;if(busy.has(id)){queue[id]=setTimeout(()=>push(id),400);return}
+  busy.add(id);const r=user[id],sent=JSON.stringify(r);
+  try{const d=db.doc('recipes/'+id);if(r)await d.set(JSON.parse(sent));else if(gone.includes(id)&&built.some(b=>b.id===id))await d.set({hidden:true,id});else await d.delete();
+    if(JSON.stringify(user[id])===sent){dirty.delete(id);LS.set('dirty',[...dirty])}}
+  catch(e){toast('雲端儲存失敗，已先存在這個瀏覽器')}
+  busy.delete(id);status();
+}
+function change(fn){
+  let r=cur();
+  if(!r){r={id:K.newId(),name:pool().zh+' 新配方',pool:S.pool,bases:S.base?[S.base]:[],target:'',minIlvl:1,mods:[],stop:[],notes:'',sources:[]};S.recipe=r.id}
+  r=JSON.parse(JSON.stringify(r));fn(r);r.updated=K.today();user[r.id]=r;gone=gone.filter(x=>x!==r.id);keep();persist(r.id);
+}
+
+function fill(zh,v){let i=0;return zh.replace(/#/g,()=>v[i++]??'#')}
+const SRC=K.SOURCE;
+const pct=(w,sum)=>{const v=w/sum*100;return (v>=10?v.toFixed(0):v>=1?v.toFixed(1):v>=.1?v.toFixed(2):'<0.1')+'%'};
+function selects(){
+  const g={};pools.forEach(p=>(g[p.cat]??=[]).push(p));
+  $('pool').innerHTML=Object.entries(g).map(([c,a])=>`<optgroup label="${esc(c)}">${a.map(p=>`<option value="${p.id}">${esc(p.zh)}</option>`).join('')}</optgroup>`).join('');
+  $('pool').value=S.pool;
+  $('base').innerHTML='<option value="">不限基底</option>'+pool().bases.map(b=>`<option value="${esc(b.en)}">${esc(bname(b))}${b.l?'（'+b.l+'）':''}</option>`).join('');
+  $('base').value=S.base;if($('base').selectedIndex<0){S.base='';$('base').value=''}
+  $('ilvl').value=S.ilvl;$('only').checked=S.only;$('extra').checked=S.extra;recipes();
+}
+function recipes(){
+  const a=all().filter(r=>r.pool===S.pool);a.sort((x,y)=>fits(y)-fits(x)||x.name.localeCompare(y.name,'zh-Hant'));
+  if(!a.some(r=>r.id===S.recipe))S.recipe='';
+  $('recipe').innerHTML='<option value="">不套用配方</option>'+a.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}${fits(r)?'':'（其他基底）'}</option>`).join('');
+  $('recipe').value=S.recipe;
+}
+function info(){
+  const r=cur(),e=$('info');$('editbox').hidden=!r;
+  if(!r){e.innerHTML='<p>把任一詞綴設成「必要」，就會自動建立新配方。</p>';return}
+  let h='';
+  if(r.target)h+=`<p><b>賣給</b>　${esc(r.target)}</p>`;
+  if(r.minIlvl>S.ilvl)h+=`<p class="warn">這件物等 ${S.ilvl}，配方建議 ${r.minIlvl} 以上</p>`;
+  if(!fits(r))h+=`<p class="warn">這份配方寫給 ${esc(r.bases.join('、'))}</p>`;
+  const rk=K.ranked(r,pool()),few=[['p','前綴'],['s','後綴']].filter(([k])=>rk[k].short).map(([k,z])=>`${z}還差 ${rk[k].short} 條`);
+  if(few.length)h+=`<p class="warn">每邊至少排 ${K.MIN_RANKED} 條：${few.join('，')}</p>`;
+  h+=`<p><b>停手點</b>　${r.stop?.length?r.stop.map(esc).join('；'):'還沒填，查過價格後在下方補上'}</p>`;
+  if(r.notes)h+=`<p>${esc(r.notes)}</p>`;
+  const src=(r.sources||[]).filter(u=>/^https:\/\//.test(u));
+  if(src.length)h+='<p>來源　'+src.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.split('/')[2])}</a>`).join('、')+'</p>';
+  e.innerHTML=h;
+}
+function form(){const r=cur();if(!r)return;const v={name:r.name,target:r.target,minIlvl:r.minIlvl,bases:(r.bases||[]).join(', '),stop:(r.stop||[]).join('\n'),notes:r.notes};
+  for(const k in v){const f=$('f-'+k);if(document.activeElement!==f)f.value=v[k]??''}}
+function rows(t){
+  const p=pool(),r=cur(),b=p.bases.find(x=>x.en===S.base),no=b?.no||[],q=$('q').value.trim().toLowerCase(),ord={must:0,good:1,ok:2,'':3,avoid:4};
+  const rk=new Map((r?.mods||[]).map((m,i)=>[m.id,{...m,i}]));
+  let a=p.mods.filter(m=>m.t===t).map((m,i)=>({m,i,x:rk.get(m.id),bad:no.includes(m.id)}));
+  // 名次在篩選前就決定，搜尋時才不會變動。
+  const rank=new Map(a.filter(o=>o.x&&o.x.priority!=='avoid').sort((A,B)=>ord[A.x.priority]-ord[B.x.priority]||A.x.i-B.x.i).map((o,i)=>[o.m.id,i+1]));
+  const sum=K.poolWeight(p,t,S.ilvl,S.base);
+  a=a.filter(({m,x})=>(S.extra||!m.src||x)&&(!S.only||x)&&(!q||(m.zh+' '+m.en).toLowerCase().includes(q)));
+  a.sort((A,B)=>(ord[A.x?.priority||'']-ord[B.x?.priority||''])||((A.x?.i??0)-(B.x?.i??0))||(A.bad-B.bad)||(A.i-B.i));
+  return a.map(({m,x,bad})=>{
+    const n=m.tiers.findIndex(z=>z.l<=S.ilvl),best=m.tiers[n<0?m.tiers.length-1:n],pr=x?.priority||'',off=bad||n<0;
+    const wt=off||m.src?null:K.weight(m,S.ilvl),about=m.we?'約 ':'',goal=wt&&x?.minTier>1&&n+1<=x.minTier||wt&&x?.minTier===1&&n===0?`（${about}${pct(K.weight(m,S.ilvl,x.minTier),sum)}）`:'';
+    const low=x?.minTier&&!bad&&(n<0||n+1>x.minTier);
+    const sub=[x?.note,bad?'此基底敲不出':n<0?`物等要 ${best.l}`:low?`物等不足，出不了 T${x.minTier}`:x?.minTier?(x.minTier===1?'只要 T1':`至少 T${x.minTier}`)+goal:''].filter(Boolean).map(esc).join('　');
+    let h=`<div class="m ${pr||'none'}${off?' off':''}"><div class="r"><span class="no">${rank.get(m.id)||''}</span><select data-p="${esc(m.id)}" aria-label="優先度：${esc(fill(m.zh,best.v))}">${Object.entries(PR).map(([k,v])=>`<option value="${k}"${k===pr?' selected':''}>${v}</option>`).join('')}</select>`+
+      `<button class="t" type="button" data-o="${esc(m.id)}" aria-expanded="${open.has(m.id)}"><b>${esc(fill(m.zh,best.v))}</b>${m.src?`<i>${SRC[m.src]}</i>`:''}${m.nt?'<i>英</i>':''}${sub?`<span>${sub}</span>`:''}</button>`+
+      `<div class="lv">${off?'<b>－</b>':`<b>${wt==null?'？':about+pct(wt,sum)}</b>T${n+1}・物等 ${best.l}`}</div></div>`;
+    if(open.has(m.id)){
+      h+='<div class="d">'+(x?`<div class="mv"><button type="button" data-u="${esc(m.id)}">上移</button><button type="button" data-w="${esc(m.id)}">下移</button><input data-n="${esc(m.id)}" maxlength="120" placeholder="這條詞綴的備註" aria-label="備註" value="${esc(x.note||'')}"></div>`:'')+
+      `<p>${esc(m.en.replace(/#/g,'X'))}</p><table>${m.tiers.map((z,i)=>`<tr class="${z.l>S.ilvl?'no':''}${x?.minTier===i+1?' min':''}"><td>T${i+1}</td><td>${esc(fill(m.zh,z.v))}${z.e?'<br>精髓：'+esc(z.e.join('、')):''}</td><td>物等 ${z.l}</td><td>${m.src||m.w==null?'權重未知':`權重 ${about}${K.weightAt(m,i)}${z.l<=S.ilvl&&!bad?'<br>'+pct(K.weightAt(m,i),sum):''}`}</td><td>${x?`<button type="button" data-t="${i+1}" data-i="${esc(m.id)}">${x.minTier===i+1?'取消最低':'設為最低'}</button>`:''}</td></tr>`).join('')}</table></div>`;
+    }
+    return h+'</div>';
+  }).join('')||'<p style="padding:14px 0">沒有符合的詞綴</p>';
+}
+function draw(){
+  if(!pools.length)return;const f=document.activeElement?.dataset,key=f&&Object.entries(f)[0];
+  $('cols').innerHTML=['p','s'].map(t=>`<section><h2>${t==='p'?'前綴':'後綴'} <small>最多 3 條</small></h2>${rows(t)}</section>`).join('');
+  if(key){const e=[...document.querySelectorAll(`#cols [data-${key[0]}]`)].find(e=>e.dataset[key[0]]===key[1]);e?.focus({preventScroll:true})}
+  info();form();status();
+}
+const redo=()=>{selects();draw()};
+
+$('pool').onchange=e=>{S.pool=e.target.value;S.base='';S.recipe=pick();open.clear();keep();redo()};
+$('base').onchange=e=>{S.base=e.target.value;const r=cur();if(!r||!fits(r)||r.id==='top-'+S.pool)S.recipe=pick();keep();redo()};
+$('ilvl').oninput=e=>{const v=+e.target.value;if(v>0&&v<=100){S.ilvl=v;keep();draw()}};
+$('recipe').onchange=e=>{S.recipe=e.target.value;const r=cur();if(r&&!fits(r)&&r.bases?.length){S.base=r.bases[0]}keep();redo()};
+$('q').oninput=draw;$('only').onchange=e=>{S.only=e.target.checked;keep();draw()};$('extra').onchange=e=>{S.extra=e.target.checked;keep();draw()};
+$('new').onclick=()=>{S.recipe='';change(()=>{});redo();$('editbox').open=true;$('f-name').select()};
+$('cols').addEventListener('change',e=>{const d=e.target.dataset;
+  if(d.p){change(r=>{const i=r.mods.findIndex(m=>m.id===d.p);if(!e.target.value){if(i>=0)r.mods.splice(i,1)}else if(i>=0)r.mods[i].priority=e.target.value;else r.mods.push({id:d.p,priority:e.target.value})});recipes();draw()}
+  if(d.n){change(r=>{const m=r.mods.find(m=>m.id===d.n);if(e.target.value.trim())m.note=e.target.value.trim();else delete m.note});draw()}});
+$('cols').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.o){open.has(d.o)?open.delete(d.o):open.add(d.o);draw()}
+  if(d.t){change(r=>{const m=r.mods.find(m=>m.id===d.i);if(m.minTier===+d.t)delete m.minTier;else m.minTier=+d.t});draw()}
+  if(d.u||d.w){const id=d.u||d.w,s=d.u?-1:1,T=id=>pool().mods.find(m=>m.id===id)?.t;
+    change(r=>{const i=r.mods.findIndex(m=>m.id===id),me=r.mods[i];for(let j=i+s;j>=0&&j<r.mods.length;j+=s)if(T(r.mods[j].id)===T(id)&&r.mods[j].priority===me.priority){[r.mods[i],r.mods[j]]=[r.mods[j],r.mods[i]];break}});draw()}});
+for(const k of ['name','target','minIlvl','bases','stop','notes'])$('f-'+k).onchange=e=>{const v=e.target.value;change(r=>{r[k]=k==='minIlvl'?Math.min(100,Math.max(1,+v||1)):k==='bases'?v.split(/[,，]/).map(s=>s.trim()).filter(Boolean):k==='stop'?v.split('\n').map(s=>s.trim()).filter(Boolean):v.trim();if(!r.name)r.name='未命名配方'});recipes();draw()};
+$('del').onclick=()=>{const r=cur();if(!r)return;const old=user[r.id],og=[...gone];delete user[r.id];if(built.some(b=>b.id===r.id))gone.push(r.id);persist(r.id);S.recipe='';keep();redo();
+  toast('已刪除「'+r.name+'」',()=>{if(old)user[r.id]=old;gone=og;persist(r.id);S.recipe=r.id;keep();redo()})};
+
+function dialog(mode,title,text,val,ok){dlgMode=mode;$('dt').textContent=title;$('dp').textContent=text;$('dx').value=val;$('msg').textContent='';$('ok').textContent=ok;$('fl').hidden=mode!=='import';$('save').hidden=!(mode==='export'&&downloads);$('dlg').showModal();$('dx').focus();if(mode==='export'||mode==='ai')$('dx').select()}
+$('close').onclick=()=>$('dlg').close();
+$('import').onclick=()=>dialog('import','匯入配方','貼上 JSON，或選擇檔案。相同 id 的配方會被覆蓋。','','檢查並匯入');
+$('paste').onclick=()=>dialog('item','貼上物品','在遊戲裡指著物品按 Ctrl+C，再貼到這裡，會自動選好類別、基底和物等。','','讀取物品');
+$('export').onclick=()=>{const r=cur(),a=r?[r]:Object.values(user).length?Object.values(user):all();dialog('export',r?'匯出「'+r.name+'」':'匯出全部配方',r?'要匯出全部，先把配方切到「不套用配方」。':'共 '+a.length+' 份。',JSON.stringify(K.wrap(a),null,2),'複製')};
+$('ai').onclick=()=>dialog('ai','給 AI 的說明','複製後貼給任何 AI，再附上攻略或你的筆記。它會產出可以直接匯入的 JSON。內容已包含目前類別（'+pool().zh+'）的全部詞綴 id。',K.prompt(pool()),'複製');
+$('file').onchange=async e=>{const f=e.target.files[0];if(f)$('dx').value=await f.text();e.target.value=''};
+$('save').onclick=async()=>{try{await downloads.save({filename:(cur()?.id||'kaji-recipes')+'.json',data:$('dx').value})}catch{$('msg').textContent='沒有下載，可以改用複製。'}};
+$('ok').onclick=async()=>{const v=$('dx').value;
+  if(dlgMode==='export'||dlgMode==='ai'){try{await navigator.clipboard.writeText(v);$('msg').textContent='已複製'}catch{$('dx').select();$('msg').textContent='瀏覽器不允許自動複製，請按 Ctrl+C'}return}
+  if(dlgMode==='item'){const o=K.parseItem(v,pools);if(!o.pool&&!o.ilvl){$('msg').textContent='讀不出類別和物等，請確認貼的是完整的物品文字。';return}
+    if(o.pool&&(o.pool!==S.pool||o.base!==S.base)){S.pool=o.pool;S.base=o.base||'';open.clear();S.recipe=pick()}if(o.ilvl)S.ilvl=o.ilvl;keep();redo();$('dlg').close();toast(`已讀取：${pool().zh}${o.base?' '+(pool().bases.find(b=>b.en===o.base).zh||o.base):'，沒認出基底'}，物等 ${o.ilvl||'未知'}`);return}
+  const o=K.validate(v,pools);
+  if(!o.recipes.length){$('msg').textContent='沒有匯入任何配方\n'+o.errors.join('\n');return}
+  for(const r of o.recipes){user[r.id]=r;gone=gone.filter(x=>x!==r.id);persist(r.id)}
+  const r=o.recipes[0];S.pool=r.pool;S.base=r.bases[0]||'';S.recipe=r.id;open.clear();keep();redo();
+  const bad=[...o.errors,...o.warnings];$('msg').textContent=`已匯入 ${o.recipes.length} 份配方`+(bad.length?'\n需要留意：\n'+bad.join('\n'):'');if(!bad.length){$('dlg').close();toast(`已匯入 ${o.recipes.length} 份配方`)}};
+
+(async()=>{
+  try{const[a,b]=await Promise.all(['mods.json','recipes.json'].map(u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()})));pools=a;built=b.recipes;redo()}
+  catch{$('sync').textContent='詞綴資料載入失敗，請重新整理';return}
+  const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):null;
+  use('downloads')?.then(d=>downloads=d);
+  db=await use('db');status();if(!db)return;
+  db.collection('recipes').onSnapshot(s=>{
+    if(s.metadata?.fromCache)return;const next={},hid=[];
+    s.docs.forEach(d=>{const r=d.data();if(r.hidden)hid.push(d.id);else{const o=K.validate({recipes:[r]},pools);if(o.recipes[0])next[d.id]=o.recipes[0]}});
+    for(const id of dirty){if(user[id])next[id]=user[id];else{delete next[id];if(gone.includes(id))hid.push(id)}}
+    const same=JSON.stringify(next)===JSON.stringify(user);user=next;gone=hid;LS.set('user',user);LS.set('gone',gone);if(!same){recipes();draw()}else status();
+  },()=>{db=null;status()});
+  [...dirty].forEach(push);
+})();
+}
+</script>
+</body>
+</html>

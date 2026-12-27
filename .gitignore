@@ -1,0 +1,8 @@
+node_modules/
+out/
+dist/
+test-results/
+tools/.cache/
+# 由 npm run skill 產生
+skill/kaji-recipe/references/
+skill/kaji-recipe/scripts/recipe.cjs

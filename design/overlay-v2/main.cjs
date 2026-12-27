@@ -1,0 +1,1 @@
+const {app,BrowserWindow}=require('electron');app.commandLine.appendSwitch('force-device-scale-factor','2');app.whenReady().then(()=>{const w=new BrowserWindow({x:-6000,y:-6000,width:1000,height:900,show:false,webPreferences:{webSecurity:false}});w.showInactive();w.setPosition(-6000,-6000);w.loadURL('about:blank')});
