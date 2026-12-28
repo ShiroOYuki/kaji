@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import { LANGUAGES, matchLang, setLang, SOURCE, tr, validate, wrap, type Pool, type Recipe, type SourceKind } from '../core';
 import { DEFAULTS, type AppState, type Settings, type UpdateState } from '../shared';
-import { parseCombo } from './input';
+import { GAME_COPY, parseCombo } from './input';
 
 export interface Bounds { x: number; y: number; width: number; height: number }
 
@@ -30,11 +30,9 @@ function cleanSettings(v: Partial<Settings> | undefined, fallback: Settings): Se
     expandGroups: typeof o.expandGroups === 'boolean' ? o.expandGroups : fallback.expandGroups,
     hiddenSources: Array.isArray(o.hiddenSources) ? o.hiddenSources.filter((k): k is SourceKind => typeof k === 'string' && Object.hasOwn(SOURCE, k)) : fallback.hiddenSources,
     defaults: typeof o.defaults === 'object' && o.defaults && !Array.isArray(o.defaults) ? Object.fromEntries(Object.entries(o.defaults).filter(([, id]) => typeof id === 'string').slice(0, 200)) : fallback.defaults,
-    autoShow: typeof o.autoShow === 'boolean' ? o.autoShow : fallback.autoShow,
-    copyKeys: Array.isArray(o.copyKeys) && o.copyKeys.length && o.copyKeys.every(k => typeof k === 'string' && parseCombo(k)) ? o.copyKeys.slice(0, 4) : fallback.copyKeys,
     autoHide: typeof o.autoHide === 'boolean' ? o.autoHide : fallback.autoHide,
     bagKey: typeof o.bagKey === 'string' && parseCombo(o.bagKey, true) ? o.bagKey : fallback.bagKey,
-    hotkey: typeof o.hotkey === 'string' && o.hotkey ? o.hotkey : fallback.hotkey,
+    hotkey: typeof o.hotkey === 'string' && parseCombo(o.hotkey) ? o.hotkey : fallback.hotkey,
     opacity: typeof o.opacity === 'number' && o.opacity >= 0.5 && o.opacity <= 1 ? o.opacity : fallback.opacity,
     pinned: typeof o.pinned === 'boolean' ? o.pinned : fallback.pinned,
     agentAccess: typeof o.agentAccess === 'boolean' ? o.agentAccess : fallback.agentAccess,
@@ -69,6 +67,10 @@ export class Store {
     try { raw = readFileSync(this.file, 'utf8'); } catch { return; } // 第一次啟動
     try {
       const o = JSON.parse(raw) as Partial<SettingsFile>;
+      // 1.6.0 以前複製鍵和快捷鍵分開，快捷鍵預設是 Alt+K。現在只剩一個：沒改過的換成自訂的複製鍵或新的預設；
+      // 關掉「按 Ctrl+C 顯示」的人原本就只用 Alt+K，照舊
+      const { copyKeys: old, autoShow } = (o.settings ?? {}) as { copyKeys?: unknown; autoShow?: unknown }, custom = Array.isArray(old) ? old.find(k => !GAME_COPY.includes(k)) : undefined;
+      if (autoShow === true && o.settings!.hotkey === 'Alt+K') o.settings!.hotkey = custom ?? DEFAULTS.hotkey;
       this.data = { settings: cleanSettings(o.settings, DEFAULTS), hidden: Array.isArray(o.hidden) ? o.hidden : [], overlay: o.overlay, ...(typeof o.notified === 'string' && { notified: o.notified }) };
     } catch {
       renameSync(this.file, this.file + '.bad');

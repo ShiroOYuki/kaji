@@ -1,6 +1,6 @@
 # Terms of service
 
-Draft, not yet reviewed by a lawyer. Last updated: 2026-12-27
+Draft, not yet reviewed by a lawyer. Last updated: 2026-12-28
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
@@ -18,7 +18,7 @@ Modifiers, weights and chances come from community data. GGG does not publish we
 
 ## Game rules
 
-Kaji does not control the game or read its memory. It reads the clipboard at most once per key press. You are still responsible for following the Path of Exile 2 terms of use, and Kaji cannot promise that GGG's rules for third-party tools will not change.
+With Ctrl+C or Ctrl+Alt+C as the shortcut, Kaji sends no keys. With any other shortcut, pressing it sends one copy command (Ctrl+Alt+C) to the game. Apart from that it does not control the game, and it does not read its memory. Each key press sends at most one copy and reads the clipboard at most once. You are still responsible for following the Path of Exile 2 terms of use, and Kaji cannot promise that GGG's rules for third-party tools will not change.
 
 ## Agents and outside data
 

@@ -9,17 +9,13 @@ export type UpdateState = { status: 'idle' | 'checking' | 'latest' | 'none' | 'f
 export interface Settings {
   /** auto 跟著系統 */
   language: Lang | 'auto';
-  /** 按下 copyKeys 時顯示浮窗 */
-  autoShow: boolean;
-  /** 叫出浮窗並讀取剪貼簿的組合鍵，不會攔截按鍵 */
-  copyKeys: string[];
   /** 點浮窗以外的地方、按背包鍵或 Esc 時關閉浮窗 */
   autoHide: boolean;
   /** 釘選中：點擊不關閉，Esc 和背包鍵仍會關閉 */
   pinned: boolean;
   /** 遊戲裡開關背包的鍵 */
   bagKey: string;
-  /** Electron accelerator 格式 */
+  /** 看裝備的快捷鍵，唯一的觸發方式。遊戲自己的複製鍵由遊戲複製；其他鍵由 Kaji 送出一次複製。Electron accelerator 格式 */
   hotkey: string;
   /** 浮窗不透明度 0.5–1 */
   opacity: number;
@@ -45,7 +41,7 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
-  language: 'auto', autoShow: true, copyKeys: ['Ctrl+C', 'Ctrl+Alt+C'], autoHide: true, bagKey: 'I', hotkey: 'Alt+K', opacity: 0.96, pinned: false, position: 'fixed', scale: 1,
+  language: 'auto', autoHide: true, bagKey: 'I', hotkey: 'Ctrl+C', opacity: 0.96, pinned: false, position: 'fixed', scale: 1,
   top: 10, expandGroups: false, hiddenSources: [], defaults: {}, agentAccess: true, agentConfirm: true, launchAtLogin: false, checkUpdates: true,
 };
 

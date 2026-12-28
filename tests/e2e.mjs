@@ -351,8 +351,10 @@ try {
 
   // 浮窗觸發：只有按組合鍵才讀剪貼簿，不是裝備文字就不動
   await s.app.evaluate(({ BrowserWindow }) => {
-    const fake = (globalThis.kajiFake = { keys: new Set(), seq: 0, text: '' });
-    Object.assign(globalThis.kajiInput, { down: vk => fake.keys.has(vk), sequence: () => fake.seq, read: async () => fake.text });
+    const fake = (globalThis.kajiFake = { keys: new Set(), auto: new Set(), seq: 0, text: '', copies: 0, hover: '' });
+    Object.assign(globalThis.kajiInput, { down: vk => fake.keys.has(vk) || fake.auto.has(vk), typed: vk => fake.keys.has(vk), copy: () => { fake.copies++; if (fake.hover) setTimeout(() => { fake.text = fake.hover; fake.seq++; }, 60); }, sequence: () => fake.seq, read: async () => fake.text });
+    // 使用者同時在用電腦，測試視窗偶爾會拿到焦點；Kaji 有焦點時背包鍵和 Esc 本來就不關浮窗，所以固定成沒有
+    BrowserWindow.getFocusedWindow = () => null;
     BrowserWindow.getAllWindows().find(w => w.isAlwaysOnTop()).hide();
   });
   const input = (keys, copied) => s.app.evaluate(async (_e, [keys, copied]) => {
@@ -380,6 +382,60 @@ try {
   assert.match(await text(overlay, 'header'), /物等 72/, '不是裝備文字時保留原內容');
   assert.equal(await shown(), true);
 
+  // 查價器自己送出的 Ctrl+C 不觸發，也不換掉正在看的內容
+  const auto = (held, text) => s.app.evaluate(async (_e, [held, text]) => {
+    const f = globalThis.kajiFake, wait = ms => new Promise(r => setTimeout(r, ms));
+    f.keys = new Set(held); await wait(60);
+    f.auto = new Set([0x11, 0x43]); f.text = text; f.seq++; await wait(60); f.auto = new Set(); await wait(300); f.keys = new Set(); await wait(800);
+  }, [held, text]);
+  await auto([0x11, 0x44], copy('Amethyst Ring', 60));
+  assert.match(await text(overlay, 'header'), /物等 72/, '查價器複製時不換內容');
+  await input([0x1b]);
+  await auto([0x11, 0x44], copy('Amethyst Ring', 60));
+  assert.equal(await shown(), false, '查價器複製時不跳浮窗');
+
+  // 快捷鍵：遊戲在前面時送出一次複製再顯示；同一件再按是關閉，另一件是換內容，沒指著東西是開關
+  const hotkey = k => main.evaluate(k => window.kaji.saveSettings({ hotkey: k }), k);
+  const global = k => s.app.evaluate(({ globalShortcut }, k) => globalShortcut.isRegistered(k), k);
+  assert.equal(await global('Ctrl+C'), false, 'Ctrl+C 不能註冊成全域快捷鍵，其他程式要照常能用');
+  await hotkey('Ctrl+Alt+C');
+  await input([0x11, 0x43], copy('Amethyst Ring', 64));
+  assert.equal(await shown(), false, '改成 Ctrl+Alt+C 後，Ctrl+C 不觸發');
+  await input([0x11, 0x12, 0x43], copy('Amethyst Ring', 64));
+  assert.equal(await shown(), true, 'Ctrl+Alt+C 觸發');
+  assert.equal(await global('Ctrl+Alt+C'), false);
+  await input([0x1b]);
+  await hotkey('Alt+K');
+  await input([0x11, 0x43], copy('Amethyst Ring', 64));
+  assert.equal(await shown(), false, '改成別的鍵後，Ctrl+C 不觸發');
+  const look = (hover, game = true) => s.app.evaluate(async (_e, [hover, game]) => {
+    const f = globalThis.kajiFake, wait = ms => new Promise(r => setTimeout(r, ms));
+    globalThis.kajiFocus.game = () => game; f.hover = hover; f.copies = 0;
+    f.keys = new Set([0x12, 0x4b]); globalThis.kajiLook(); await wait(50); globalThis.kajiLook(); // 按住不放的重複觸發
+    await wait(100); f.keys = new Set(); await wait(700);
+    globalThis.kajiFocus.game = () => false;
+    return f.copies;
+  }, [hover, game]);
+  assert.equal(await look(copy('Amethyst Ring', 61)), 1, '按住也只送出一次複製');
+  await overlay.locator('header p', { hasText: '物等 61' }).waitFor();
+  assert.equal(await shown(), true, '快捷鍵顯示浮窗');
+  await look(copy('Amethyst Ring', 62));
+  await overlay.locator('header p', { hasText: '物等 62' }).waitFor();
+  assert.equal(await shown(), true, '指著另一件是換內容');
+  await look(copy('Amethyst Ring', 62));
+  assert.equal(await shown(), false, '同一件再按是關閉');
+  await look('');
+  assert.equal(await shown(), true, '沒指著裝備時照樣開關');
+  await look('');
+  assert.equal(await shown(), false);
+  await look('物品種類: 可堆疊通貨\n稀有度: 通貨\n崇高石\n--------\n堆疊數量: 1/20');
+  await overlay.getByText('讀到的類別：可堆疊通貨').waitFor();
+  await input([0x1b]);
+  assert.equal(await look(copy('Amethyst Ring', 63), false), 0, '不在遊戲裡不送出按鍵');
+  await input([0x1b]);
+  await hotkey('Ctrl+C');
+  await input([0x11, 0x43], copy('Amethyst Ring', 72));
+
   // 繁中版的白裝寫「種類」和「稀有度: 中」，不能沒反應；稀有度寫法沒見過時也一樣
   for (const [rarity, name] of [['中', '鳴響長杖'], ['沒見過', '極寒長杖']]) {
     await input([0x1b]);
@@ -393,7 +449,7 @@ try {
   await input([0x11, 0x43], '物品種類: 陷阱\n稀有度: 稀有\n魔暴 儀器\n致命陷阱\n--------\n物品等級: 80\n--------\n附加85至125冰冷傷害\n+32點智慧');
   await overlay.getByRole('heading', { name: '致命陷阱' }).waitFor();
   assert.ok(await overlay.locator('section.s .line:not(.kid)').count() >= 9, '陷阱後綴至少十大項');
-  assert.match(await text(overlay, '.verdict'), /剩幾格不確定\s*改按 Ctrl\+Alt\+C/);
+  assert.match(await text(overlay, '.verdict'), /剩幾格不確定\s*快捷鍵改成 Ctrl\+Alt\+C 就能算出來/);
   await shot(overlay, 'overlay-trap.png');
   await input([0x1b]);
   await input([0x11, 0x43], '物品種類: 可堆疊通貨\n稀有度: 通貨\n崇高石\n--------\n堆疊數量: 1/20');
@@ -457,10 +513,14 @@ try {
   await main.getByRole('button', { name: '設定' }).click();
   const section = name => main.locator('.settings-page nav').getByRole('button', { name, exact: true }).click();
   await section('快捷鍵');
-  await main.getByLabel('顯示或隱藏浮窗').press('Control+C');
-  await main.getByText('Ctrl+C 已經用在「一般複製」，請換一組').waitFor();
-  assert.equal(await main.getByLabel('顯示或隱藏浮窗').inputValue(), 'Alt+K', '重複的按鍵不存');
-  await main.getByLabel('顯示或隱藏浮窗').press('Control+Alt+F9');
+  assert.equal(await main.getByLabel(/^看裝備/).inputValue(), 'Ctrl+C', '預設快捷鍵');
+  await shot(main, 'settings-hotkey.png');
+  await main.getByLabel(/^看裝備/).press('F9');
+  await main.waitForFunction(() => [...document.querySelectorAll('input')].some(i => i.value === 'F9'));
+  await main.getByLabel('背包鍵').press('F9');
+  await main.getByText('F9 已經用在「看裝備」，請換一組').waitFor();
+  assert.equal(await main.getByLabel('背包鍵').inputValue(), 'I', '重複的按鍵不存');
+  await main.getByLabel(/^看裝備/).press('Control+Alt+F9');
   await main.waitForFunction(() => [...document.querySelectorAll('input')].some(i => i.value === 'Ctrl+Alt+F9'));
   await main.getByText('請換一組').waitFor({ state: 'detached' });
   // 每一類都要看得清楚、窄視窗不左右捲動
@@ -482,6 +542,7 @@ try {
   await main.getByRole('button', { name: '回到關於' }).click();
   await main.getByRole('button', { name: '服務條款' }).click();
   await main.getByRole('heading', { name: '遊戲規則' }).waitFor();
+  await hotkey('Ctrl+C'); // 後面要用它叫出浮窗
   // 清單：每側幾項、預設展開、隱藏取得方式，浮窗馬上跟著變
   const lines = () => overlay.locator('section.s .line:not(.kid)').count();
   await input([0x11, 0x43], '物品種類: 鞋子\n稀有度: 普通\n新鞋子\n--------\n能量護盾: 30\n--------\n物品等級: 82');
@@ -609,6 +670,7 @@ try {
     await main.evaluate(() => window.kaji.saveSettings({ agentAccess: false }));
     assert.ok((await call('list_recipes')).bad, '關閉連線後不能讀');
   } finally { await agent.close(); }
+  await hotkey('Ctrl+Alt+F9');
   assert.deepEqual(s.errors, []);
   await s.app.close();
 

@@ -53,3 +53,16 @@ it('語言跟著系統，也可以指定', () => {
   expect(store.lang).toBe('zh-Hant');
   expect(at('zh-TW').lang).toBe('zh-Hant');
 });
+it('舊版的複製鍵和 Alt+K 併成一個快捷鍵', () => {
+  const from = (settings: object) => { writeFileSync(join(dir, 'settings.json'), JSON.stringify({ settings })); return open().settings.hotkey; };
+  const game = ['Ctrl+C', 'Ctrl+Alt+C'];
+  expect(from({ autoShow: true, hotkey: 'Alt+K', copyKeys: game })).toBe('Ctrl+C'); // 1.5.1 沒改過
+  expect(from({ autoShow: true, hotkey: 'Alt+K' })).toBe('Ctrl+C'); // 1.6.0 沒改過
+  expect(from({ autoShow: true, hotkey: 'Alt+K', copyKeys: ['Ctrl+C', 'Ctrl+D'] })).toBe('Ctrl+D');
+  expect(from({ autoShow: true, hotkey: 'Alt+J', copyKeys: game })).toBe('Alt+J');
+  expect(from({ autoShow: false, hotkey: 'Alt+K', copyKeys: game })).toBe('Alt+K'); // 原本就只用 Alt+K
+  expect(from({ hotkey: 'Alt+K' })).toBe('Alt+K'); // 新版自己選的
+  expect(from({ hotkey: 'Ctrl+Alt+C' })).toBe('Ctrl+Alt+C');
+  expect(from({ hotkey: 'C' })).toBe('Ctrl+C');
+  expect(open().settings).not.toHaveProperty('copyKeys');
+});

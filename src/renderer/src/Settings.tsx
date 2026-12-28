@@ -57,11 +57,11 @@ function General({ s, set }: Part) {
   </>;
 }
 
-const NAMED: Record<string, string> = { ' ': 'Space', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right' };
+const NAMED: Record<string, string> = { ' ': 'Space', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', PageUp: 'PageUp', PageDown: 'PageDown', Home: 'Home', End: 'End', Insert: 'Insert', Delete: 'Delete' };
 function accelerator(e: KeyboardEvent, bare = false): string | null {
   const mods = bare ? [] : [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
   // 用 code 取實體鍵，才不受輸入法和 Shift 影響
-  const key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : /^F\d{1,2}$/.test(e.code) ? e.code : NAMED[e.key];
+  const key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : /^F\d{1,2}$/.test(e.code) ? e.code : e.code === 'Backquote' ? '`' : NAMED[e.key];
   if (!key || (!bare && !mods.length && !/^F\d/.test(key))) return null;
   return [...mods, key].join('+');
 }
@@ -80,20 +80,14 @@ function KeyField({ label, value, onChange, bare, others, children }: { label: s
     {clash && <span className="warn" role="alert">{clash}</span>}{children && <small>{children}</small>}</label>;
 }
 function Keys({ s, state, set }: Part) {
-  const [plain, detailed] = [s.copyKeys[0] ?? '', s.copyKeys[1] ?? ''];
-  const all: [string, string][] = [[tr('一般複製'), plain], [tr('進階複製（分前後綴）'), detailed], [tr('顯示或隱藏浮窗'), s.hotkey], [tr('背包鍵'), s.bagKey]];
+  const all: [string, string][] = [[tr('看裝備'), s.hotkey], [tr('背包鍵'), s.bagKey]];
   const field = (i: number) => ({ label: all[i]![0], value: all[i]![1], others: all.filter((_, j) => j !== i) });
   return <>
     <p>{tr('點一下欄位，再按新的按鍵。')}</p>
     {state.problems.map(p => <p key={p} className="warn" role="alert">{p}</p>)}
-    <div className="keys">
-      <KeyField {...field(0)} onChange={k => set({ copyKeys: [k, detailed || k] })} />
-      <KeyField {...field(1)} onChange={k => set({ copyKeys: [plain || k, k] })} />
-      <small>{tr('遊戲本身用 Ctrl+C 和 Ctrl+Alt+C 複製。改成別的鍵時，要先在遊戲裡複製再按。')}</small>
-    </div>
-    <KeyField {...field(2)} onChange={k => set({ hotkey: k })}>{tr('要包含 Ctrl、Alt 或 Shift，或使用 F1 到 F12')}</KeyField>
-    <KeyField {...field(3)} bare onChange={k => set({ bagKey: k })}>{tr('要和遊戲裡的設定相同，按了會關閉浮窗')}</KeyField>
-    <div><button type="button" onClick={() => set({ copyKeys: DEFAULTS.copyKeys, hotkey: DEFAULTS.hotkey, bagKey: DEFAULTS.bagKey })}>{tr('恢復預設按鍵')}</button></div>
+    <KeyField {...field(0)} onChange={k => set({ hotkey: k })}>{tr('在遊戲裡指著裝備按一次就顯示浮窗，按其他鍵不會。要包含 Ctrl、Alt 或 Shift，或使用 F1 到 F12。')}{' '}{s.hotkey === 'Ctrl+C' ? tr('Ctrl+C 複製的內容比較少，已有詞綴的裝備算不出剩幾格。改成 Ctrl+Alt+C 或其他鍵就能算。') : ''}</KeyField>
+    <KeyField {...field(1)} bare onChange={k => set({ bagKey: k })}>{tr('要和遊戲裡的設定相同，按了會關閉浮窗')}</KeyField>
+    <div><button type="button" onClick={() => set({ hotkey: DEFAULTS.hotkey, bagKey: DEFAULTS.bagKey })}>{tr('恢復預設按鍵')}</button></div>
   </>;
 }
 
@@ -113,7 +107,6 @@ function Scale({ value, change }: { value: number; change(n: number): void }) {
 
 function OverlayPart({ s, set }: Part) {
   return <>
-    <Check on={s.autoShow} change={v => set({ autoShow: v })}>{tr('按下複製組合鍵時顯示浮窗')}</Check>
     <Check on={s.autoHide} change={v => set({ autoHide: v })}>{tr('點浮窗以外的地方、按背包鍵或 Esc 時關閉浮窗')}</Check>
     {s.autoHide && <div><Check on={s.pinned} change={v => set({ pinned: v })}>{tr('釘選：點浮窗以外的地方不關閉')}</Check><small>{tr('和浮窗上的「釘選」按鈕相同。沒釘選時，按住 Shift 或 Ctrl 點擊也不會關閉，方便連續使用通貨。')}</small></div>}
     <label>{tr('出現位置')}<select value={s.position} onChange={e => set({ position: e.target.value as Settings['position'] })}>
@@ -121,7 +114,7 @@ function OverlayPart({ s, set }: Part) {
     </select></label>
     <Scale value={Math.round(s.scale * 100)} change={n => set({ scale: n / 100 })} />
     <label>{tr('不透明度 {n}%', { n: Math.round(s.opacity * 100) })}<input type="range" min={50} max={100} value={Math.round(s.opacity * 100)} onChange={e => set({ opacity: Number(e.target.value) / 100 })} /></label>
-    <div><button type="button" onClick={() => { const { autoShow, autoHide, pinned, position, scale, opacity } = DEFAULTS; set({ autoShow, autoHide, pinned, position, scale, opacity }); }}>{tr('恢復預設浮窗設定')}</button></div>
+    <div><button type="button" onClick={() => { const { autoHide, pinned, position, scale, opacity } = DEFAULTS; set({ autoHide, pinned, position, scale, opacity }); }}>{tr('恢復預設浮窗設定')}</button></div>
   </>;
 }
 
@@ -203,7 +196,7 @@ function About({ state, open, ...rest }: Part & { open(kind: 'privacy' | 'terms'
     <p><b>Kaji {state.version}</b></p>
     <Updates {...rest} state={state} />
     <p lang="en">This product isn&apos;t affiliated with or endorsed by Grinding Gear Games in any way.</p>
-    <p>{tr('本工具與 Grinding Gear Games 無關，也未獲其認可。只讀取你自己複製的文字，不會操作遊戲。')}</p>
+    <p>{tr('本工具與 Grinding Gear Games 無關，也未獲其認可。只在你按下按鍵時複製並讀取一次裝備文字，不讀取遊戲記憶體。')}</p>
     <div className="row">
       <button type="button" onClick={() => open('privacy')}>{tr('隱私權政策')}</button>
       <button type="button" onClick={() => open('terms')}>{tr('服務條款')}</button>

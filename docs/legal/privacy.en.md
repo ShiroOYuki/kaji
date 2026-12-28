@@ -1,15 +1,16 @@
 # Privacy policy
 
-Draft, not yet reviewed by a lawyer. Last updated: 2026-12-27
+Draft, not yet reviewed by a lawyer. Last updated: 2026-12-28
 
 Kaji runs on your computer. It needs no account, has no server, and does not send your items, recipes or settings to anyone.
 
 ## What Kaji reads
 
-- **Clipboard:** Kaji reads the clipboard text once when you press one of your copy shortcuts, or open the overlay with its shortcut, to recognise the item. The text stays in memory and is not saved. Otherwise Kaji only looks at the clipboard change counter, a number that contains no content.
-- **Key state:** While running, Kaji asks Windows whether Ctrl, Alt, Shift, Esc, the left mouse button, and the shortcut and inventory keys you configured are held down. It does not ask about other keys, record them, or send key presses.
+- **Clipboard:** Kaji reads the clipboard text once when you press Kaji's shortcut (Ctrl+C by default), to recognise the item. The text stays in memory and is not saved. Otherwise Kaji only looks at the clipboard change counter, a number that contains no content.
+- **Key state:** While running, Kaji asks Windows whether Ctrl, Alt, Shift, Esc, the left mouse button, C, and the shortcut and inventory keys you configured are held down. To tell whether C came from your keyboard or from another program, Windows also passes keyboard events to Kaji. Events for keys other than C are discarded immediately. Kaji does not record key presses.
+- **Sending keys:** With Ctrl+C or Ctrl+Alt+C as the shortcut, Kaji sends no keys. With any other shortcut, only when you press it in the game does Kaji send Ctrl+Alt+C to the game once, so that the game copies the item you are pointing at.
 - **Mouse position:** Used to tell whether you clicked outside the overlay, and to place the overlay next to the mouse.
-- **Active window:** While the overlay is open, Kaji remembers the ID of the active window so it can return focus to it afterwards. It does not read window titles or content, and does not save the ID.
+- **Active window:** While the overlay is open, Kaji remembers the ID of the active window so it can return focus to it afterwards. When you press the shortcut, it also checks the class name of the active window to see whether it is the game. It does not read window titles or content, and does not save any of this.
 
 Kaji does not read game memory, game files or your screen.
 

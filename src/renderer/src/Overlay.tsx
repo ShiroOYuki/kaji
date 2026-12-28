@@ -63,7 +63,7 @@ export function Overlay() {
 
   if (!item || !state) return <div className="overlay">
     <header className="drag"><h1>Kaji</h1>{actions}</header>
-    <p className="empty">{tr('在遊戲裡指著裝備按 Ctrl+C，這裡會列出該敲的詞綴。')}</p>
+    <p className="empty">{tr('在遊戲裡指著裝備按 {key}，這裡會列出該敲的詞綴。', { key: state?.settings.hotkey ?? 'Ctrl+C' })}</p>
   </div>;
 
   if (!item.pool) return <div className="overlay">
@@ -117,7 +117,7 @@ export function Overlay() {
       </select>
       {actions}
     </header>
-    <VerdictLine v={verdict} item={item} />
+    <VerdictLine v={verdict} item={item} hotkey={state.settings.hotkey} />
     {recipe && recipe.minIlvl > ilvl && <p className="warn bar">{tr('物等 {ilvl}，這份配方建議 {min} 以上', { ilvl, min: recipe.minIlvl })}</p>}
     {view.page === 'all' ? <AllMods {...shared} hidden={hiddenSources} /> : <div className="cols">
       {sides.map(t => {
@@ -142,7 +142,7 @@ export function Overlay() {
 }
 
 /** 頂部的一行結論 */
-function VerdictLine({ v, item }: { v: Verdict; item: ParsedItem }) {
+function VerdictLine({ v, item, hotkey }: { v: Verdict; item: ParsedItem; hotkey: string }) {
   const left = v.goals.filter(g => g.missing), met = v.goals.filter(g => !g.missing);
   const names = (list: GoalState[], n: (g: GoalState) => number) => list.map(g => goalText(g.goal, n(g))).join(tr('、'));
   const lacks = tr('還缺{names}', { names: names(left, g => g.missing) }), has = met.length ? tr('{names}已達標', { names: names(met, g => g.goal.n) }) : '';
@@ -154,7 +154,7 @@ function VerdictLine({ v, item }: { v: Verdict; item: ParsedItem }) {
     done: [tr('可以停手'), tr('，') + tr('{names}都有了', { names: names(met, g => g.goal.n) }), v.free ? tr('前綴剩 {p} 格，後綴剩 {s} 格', { p: v.free.p, s: v.free.s }) : ''],
     go: [where ? tr(where === 'p' ? '繼續敲前綴' : '繼續敲後綴') : tr('繼續敲'), tr('，') + lacks, sentence([weak, has, where && tr(where === 'p' ? '後綴已滿' : '前綴已滿')])],
     stuck: [weak ? tr('有詞綴要換掉') : tr('要先移除詞綴'), tr('，') + lacks, sentence([weak || tr('剩下的空格放不下'), has])],
-    unsure: ['', item.mods.length ? tr('讀到 {n} 條詞綴，剩幾格不確定', { n: item.mods.length }) : tr('分不出有哪些詞綴'), tr('改按 Ctrl+Alt+C 就能算出來')],
+    unsure: ['', item.mods.length ? tr('讀到 {n} 條詞綴，剩幾格不確定', { n: item.mods.length }) : tr('分不出有哪些詞綴'), hotkey === 'Ctrl+C' ? tr('快捷鍵改成 Ctrl+Alt+C 就能算出來') : tr('改按 {key} 就能算出來', { key: hotkey })],
     none: ['', item.mods.length ? tr('已有 {n} 條詞綴', { n: item.mods.length }) : tr('還沒有詞綴'), tr('這份配方還沒設停手目標，可以在主視窗加上')],
     locked: [tr('已汙染，不能再敲'), v.goals.length ? left.length ? tr('，') + lacks : tr('，') + tr('目標都有了') : '', ''],
   };

@@ -7,7 +7,7 @@ import recipesJson from '../../data/recipes.json';
 import icon from '../../build/icon.ico?asset';
 import { parseItem, tr, type ParsedItem, type Pool, type Recipe } from '../core';
 import type { Call, KajiApi, UpdateState } from '../shared';
-import { createCloser, createReturner, startWatching, systemForeground, systemInput, type Foreground, type Input } from './input';
+import { createCloser, createReturner, GAME_COPY, parseCombo, startWatching, systemForeground, systemInput, type Foreground, type Input } from './input';
 import { Store, type Bounds } from './store';
 import { checkUpdate } from './updates';
 
@@ -52,7 +52,8 @@ function start() {
   overlay.setOpacity(store.settings.opacity);
   const saveBounds = () => store.setOverlay(overlay.getBounds());
   // 測試時不碰使用者真正的視窗焦點
-  const focus = createReturner(process.env.KAJI_TEST ? ((globalThis as { kajiFocus?: Foreground }).kajiFocus = { current: () => null, activate: () => {} }) : systemForeground(), () => overlay.isFocused());
+  const foreground = process.env.KAJI_TEST ? ((globalThis as { kajiFocus?: Foreground }).kajiFocus = { current: () => null, activate: () => {}, game: () => false }) : systemForeground();
+  const focus = createReturner(foreground, () => overlay.isFocused());
   const hideOverlay = () => { focus.give(); overlay.hide(); };
   overlay.on('moved', () => { saveBounds(); focus.give(); });
   overlay.on('resized', () => { saveBounds(); focus.give(); });
@@ -73,10 +74,13 @@ function start() {
   const broadcast = () => send('state', state());
 
   // --- 物品
-  function readItem(text: string): ParsedItem | null {
+  let lastText = '';
+  /** asked：使用者明確指著這件按快捷鍵，通貨和寶石也要說明不支援 */
+  function readItem(text: string, asked = false): ParsedItem | null {
     const found = parseItem(text, pools);
     // 通貨、寶石和一般文字不處理；認不出類別的裝備仍然送出，浮窗會說明原因
-    if (!found || !(found.pool || found.rarity || found.ilvl)) return null;
+    if (!found || !(found.pool || found.rarity || found.ilvl || asked)) return null;
+    lastText = text;
     item = found.rarity === 'unique' ? { ...found, pool: undefined, base: undefined, mods: [] } : found;
     send('item', item);
     return item;
@@ -101,7 +105,10 @@ function start() {
     popup();
   };
   // 測試時由測試程式提供按鍵與剪貼簿，不碰使用者真正的輸入
-  const input = (process.env.KAJI_TEST ? ((globalThis as { kajiInput?: Input }).kajiInput = { down: () => false, sequence: () => 0, read: async () => '' }) : systemInput(async () => clipboard.readText()));
+  const input = (process.env.KAJI_TEST ? ((globalThis as { kajiInput?: Input }).kajiInput = { down: () => false, typed: () => false, copy: () => {}, sequence: () => 0, read: async () => '' }) : systemInput(async () => clipboard.readText(), {
+    handle: overlay.getNativeWindowHandle().readBigUInt64LE(),
+    hook: (message, fn) => overlay.hookWindowMessage(message, (_w, l) => fn(l.readBigUInt64LE())),
+  }));
   const close = createCloser({
     input, visible: () => store.settings.autoHide && overlay.isVisible(), pinned: () => store.settings.pinned, bagKey: () => store.settings.bagKey,
     outside: () => {
@@ -117,10 +124,33 @@ function start() {
       setTimeout(() => { if (!overlay.isFocused() && focus.at < clicked) hideOverlay(); }, 150);
     },
   });
-  const stopWatching = startWatching({
-    input, combos: () => (store.settings.autoShow || overlay.isVisible() ? store.settings.copyKeys : []),
+  // 快捷鍵按住不放會重複觸發，放開前只算一次
+  let hotkeyHeld = false;
+  const watching = startWatching({
+    input, watching: () => store.settings.hotkey,
     onText: text => { if (readItem(text) && !overlay.isVisible()) popup(); },
-  }, () => { if (overlay.isVisible()) focus.note(); close(); });
+  }, () => {
+    if (hotkeyHeld) {
+      const vk = parseCombo(store.settings.hotkey)?.vk ?? 0;
+      // 快捷鍵本身用到 C 時，送出的複製會讓系統以為 C 已經放開，要看鍵盤的
+      hotkeyHeld = vk === 0x43 ? input.typed(vk) : input.down(vk);
+    }
+    if (overlay.isVisible()) focus.note();
+    close();
+  });
+  /** 按下快捷鍵：遊戲在前面就讓它複製指著的裝備再顯示；指著同一件或沒指著東西時再按一次是關閉 */
+  function look() {
+    if (hotkeyHeld) return;
+    hotkeyHeld = true;
+    if (!foreground.game()) { void toggle(true); return; }
+    watching.grab(text => {
+      const same = text === lastText;
+      if (overlay.isVisible() && same) hideOverlay();
+      else if (readItem(text, true) && !overlay.isVisible()) popup();
+    }, () => void toggle(true));
+  }
+
+  if (process.env.KAJI_TEST) (globalThis as { kajiLook?: () => void }).kajiLook = look;
 
   // --- Agent（MCP）送來的配方
   function takeInbox(notify: boolean) {
@@ -179,8 +209,10 @@ function start() {
   function bindHotkey() {
     globalShortcut.unregisterAll();
     const key = store.settings.hotkey;
+    // 遊戲自己的複製鍵只在旁邊看，不能註冊成全域快捷鍵，否則其他程式的 Ctrl+C 會失效
+    if (GAME_COPY.includes(key)) { hotkeyFailed = false; return; }
     let ok = false;
-    try { ok = globalShortcut.register(key, () => void toggle(true)); } catch { /* 格式無效，和被占用一樣處理 */ }
+    try { ok = globalShortcut.register(key, look); } catch { /* 格式無效，和被占用一樣處理 */ }
     hotkeyFailed = !ok;
   }
   bindHotkey();
@@ -238,5 +270,5 @@ function start() {
 
   app.on('second-instance', showMain);
   app.on('before-quit', () => { quitting = true; });
-  app.on('will-quit', () => { clearTimeout(firstCheck); clearInterval(dailyCheck); stopWatching(); inbox.close(); globalShortcut.unregisterAll(); tray.destroy(); });
+  app.on('will-quit', () => { clearTimeout(firstCheck); clearInterval(dailyCheck); watching.stop(); inbox.close(); globalShortcut.unregisterAll(); tray.destroy(); });
 }

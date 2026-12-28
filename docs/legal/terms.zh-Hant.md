@@ -1,6 +1,6 @@
 # 服務條款
 
-草稿，尚未經法律審閱。最後更新：2026-12-27
+草稿，尚未經法律審閱。最後更新：2026-12-28
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
@@ -18,7 +18,7 @@ Kaji 是玩家自製的工具，與 Grinding Gear Games 無關，也未獲其認
 
 ## 遊戲規則
 
-Kaji 不操作遊戲，也不讀取遊戲記憶體。每按一次鍵最多讀一次剪貼簿。你仍須自行遵守 Path of Exile 2 的使用條款，Kaji 不保證 GGG 對第三方工具的規定不會改變。
+快捷鍵是 Ctrl+C 或 Ctrl+Alt+C 時，Kaji 不送出按鍵。改成其他鍵時，每按一次會向遊戲送出一次複製（Ctrl+Alt+C），除此之外不操作遊戲，也不讀取遊戲記憶體。每按一次鍵最多送出一次複製、讀一次剪貼簿。你仍須自行遵守 Path of Exile 2 的使用條款，Kaji 不保證 GGG 對第三方工具的規定不會改變。
 
 ## Agent 與外部資料
 
